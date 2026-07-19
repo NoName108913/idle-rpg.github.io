@@ -1,0 +1,834 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暗影纪元 - 放置挂机RPG</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=MedievalSharp&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'Microsoft YaHei',sans-serif;
+  background:#0a0a0f;
+  color:#ccc;
+  display:flex;justify-content:center;align-items:flex-start;
+  min-height:100vh;padding:10px;
+  background-image:radial-gradient(ellipse at top,#1a1a2e 0%,#0a0a0f 70%);
+}
+.game{max-width:520px;width:100%}
+.top-bar{
+  background:linear-gradient(180deg,#1a1030,#0d0d1a);
+  border-radius:12px 12px 0 0;padding:12px 16px;
+  display:flex;justify-content:space-between;align-items:center;
+  border-bottom:1px solid #2a1a4a;
+}
+.top-bar h1{
+  font-family:'MedievalSharp',cursive;
+  font-size:20px;color:#c9a84c;
+  text-shadow:0 0 10px rgba(201,168,76,0.4);
+}
+.res-bar{display:flex;gap:12px;font-size:13px}
+.res{display:flex;align-items:center;gap:4px}
+.res .icon{font-size:16px}
+.res .val{color:#ffd700;font-weight:bold}
+.battle-area{
+  background:linear-gradient(180deg,#0d0d1a 0%,#050510 100%);
+  padding:0;position:relative;overflow:hidden;
+  min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.bg-layer{
+  position:absolute;top:0;left:0;right:0;bottom:0;
+  background:radial-gradient(ellipse at 50% 80%,#1a0a2e 0%,transparent 60%);
+  z-index:0;
+}
+.monster-wrap{position:relative;z-index:2;text-align:center}
+.monster-sprite{
+  font-size:80px;margin:10px 0;animation:idleFloat 2s ease-in-out infinite;
+  filter:drop-shadow(0 0 20px rgba(255,100,100,0.4));
+}
+@keyframes idleFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.monster-name{
+  font-size:22px;font-weight:bold;color:#ff6b6b;
+  text-shadow:0 0 8px rgba(255,100,100,0.5);
+}
+.hp-wrap{width:80%;margin:8px auto;position:relative;z-index:2}
+.hp-bar{
+  background:#1a0a0a;border-radius:6px;height:16px;overflow:hidden;
+  border:1px solid #3a1a1a;
+}
+.hp-fill{
+  background:linear-gradient(90deg,#8b0000,#ff4444);
+  height:100%;transition:width 0.3s;border-radius:5px;
+}
+.hp-text{text-align:center;font-size:11px;color:#999;margin-top:2px}
+.dmg-pop{
+  position:absolute;font-weight:bold;font-size:20px;z-index:10;
+  animation:dmgUp 1s ease-out forwards;pointer-events:none;
+  text-shadow:0 0 6px rgba(255,200,0,0.8);
+}
+@keyframes dmgUp{
+  0%{opacity:1;transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-60px) scale(1.3)}
+}
+.loot-pop{
+  position:absolute;font-size:13px;font-weight:bold;z-index:10;
+  animation:lootUp 1.5s ease-out forwards;pointer-events:none;
+}
+@keyframes lootUp{
+  0%{opacity:1;transform:translateY(0)}
+  100%{opacity:0;transform:translateY(-80px)}
+}
+.particle{
+  position:absolute;border-radius:50%;pointer-events:none;z-index:5;
+  animation:particleFly 0.8s ease-out forwards;
+}
+@keyframes particleFly{
+  0%{opacity:1;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(0)}
+}
+.stats-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+  background:#0d0d1a;padding:8px;border-top:1px solid #1a1a3a;
+}
+.stat-mini{text-align:center;font-size:11px}
+.stat-mini .slabel{color:#666}
+.stat-mini .sval{color:#ccc;font-weight:bold;font-size:13px}
+.tabs-nav{
+  display:flex;background:#0d0d1a;overflow-x:auto;
+  border-bottom:1px solid #1a1a3a;
+}
+.tab-btn{
+  padding:10px 14px;border:none;background:transparent;color:#666;
+  font-size:13px;cursor:pointer;white-space:nowrap;transition:0.2s;
+  border-bottom:2px solid transparent;
+}
+.tab-btn.active{color:#c9a84c;border-bottom-color:#c9a84c}
+.tab-btn:hover{color:#aaa}
+.tab-panel{
+  display:none;background:#0d0d1a;padding:12px;max-height:320px;overflow-y:auto;
+}
+.tab-panel.active{display:block}
+.btn{
+  padding:10px 16px;border:none;border-radius:6px;font-size:13px;
+  font-weight:bold;cursor:pointer;transition:0.2s;color:#fff;
+}
+.btn:active{transform:scale(0.95)}
+.btn:disabled{opacity:0.35;cursor:not-allowed;transform:none}
+.btn-gold{background:linear-gradient(180deg,#b8860b,#8b6914)}
+.btn-purple{background:linear-gradient(180deg,#5a3d8a,#3d1f6e)}
+.btn-red{background:linear-gradient(180deg,#8b0000,#5a0000)}
+.btn-green{background:linear-gradient(180deg,#1a6b3a,#0d4d26)}
+.btn-teal{background:linear-gradient(180deg,#1a5c7a,#0d3d5a)}
+.btn-sm{padding:5px 10px;font-size:11px}
+.action-bar{
+  display:flex;gap:8px;padding:10px;background:#0d0d1a;
+  border-top:1px solid #1a1a3a;border-radius:0 0 12px 12px;
+}
+.action-btn{flex:1;padding:12px;font-size:15px}
+.card{
+  background:#111122;border-radius:8px;padding:10px;margin:6px 0;
+  border:1px solid #1a1a3a;
+}
+.card h4{color:#c9a84c;font-size:13px;margin-bottom:6px}
+.item-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:6px 8px;background:#0a0a18;border-radius:6px;margin:4px 0;font-size:12px;
+}
+.skill-node{
+  display:inline-block;width:44px;height:44px;border-radius:8px;
+  text-align:center;line-height:44px;font-size:20px;cursor:pointer;
+  margin:4px;border:2px solid #2a2a4a;transition:0.2s;position:relative;
+}
+.skill-node.owned{border-color:#c9a84c;box-shadow:0 0 8px rgba(201,168,76,0.3)}
+.skill-node:hover{border-color:#888}
+.progress-bar{
+  background:#1a1a2e;border-radius:4px;height:8px;overflow:hidden;margin:4px 0;
+}
+.progress-fill{background:#c9a84c;height:100%;transition:width 0.5s}
+.log-area{
+  background:#050508;border-radius:8px;padding:8px;font-size:11px;
+  color:#555;max-height:80px;overflow-y:auto;margin:0 10px 10px;
+  border:1px solid #111122;
+}
+.log-area p{margin:1px 0}
+.modal{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,0.85);display:flex;align-items:center;
+  justify-content:center;z-index:100;
+}
+.modal-box{
+  background:#12122a;border-radius:12px;padding:24px;text-align:center;
+  max-width:360px;border:1px solid #2a2a4a;
+}
+.modal-box h2{color:#c9a84c;margin-bottom:10px}
+.modal-box .big-num{font-size:28px;color:#ffd700;margin:8px 0}
+.achievement{padding:6px 8px;margin:4px 0;border-radius:6px;font-size:12px;display:flex;align-items:center;gap:8px}
+.achievement.done{background:#0a1a0a;border:1px solid #1a4a1a}
+.achievement.locked{background:#0a0a0a;border:1px solid #1a1a1a;opacity:0.5}
+.quest-row{display:flex;justify-content:space-between;align-items:center;padding:8px;margin:4px 0;border-radius:6px;font-size:12px;background:#0a0a18}
+.quest-row .reward{color:#ffd700}
+input[type=file]{display:none}
+.set-badge{
+  display:inline-block;padding:2px 6px;border-radius:4px;font-size:10px;
+  font-weight:bold;margin-left:4px;
+}
+</style>
+</head>
+<body>
+<div class="game">
+<div class="top-bar">
+  <h1>暗影纪元</h1>
+  <div class="res-bar">
+    <div class="res"><span class="icon">&#x1FA99;</span><span class="val" id="gld">0</span></div>
+    <div class="res"><span class="icon">&#x1F4�;</span><span class="val" id="gms">0</span></div>
+  </div>
+</div>
+<div class="battle-area" id="battleArea">
+  <div class="bg-layer"></div>
+  <div class="monster-wrap">
+    <div class="monster-sprite" id="monsterSprite">&#x1F47E;</div>
+    <div class="monster-name" id="monsterName">史莱姆</div>
+    <div class="hp-wrap">
+      <div class="hp-bar"><div class="hp-fill" id="hpFill" style="width:100%"></div></div>
+      <div class="hp-text"><span id="hpCur">50</span> / <span id="hpMax">50</span></div>
+    </div>
+  </div>
+</div>
+<div class="stats-strip">
+  <div class="stat-mini"><div class="slabel">等级</div><div class="sval" id="lvl">1</div></div>
+  <div class="stat-mini"><div class="slabel">攻击</div><div class="sval" id="atkVal">10</div></div>
+  <div class="stat-mini"><div class="slabel">暴击</div><div class="sval" id="crtVal">5%</div></div>
+  <div class="stat-mini"><div class="slabel">击杀</div><div class="sval" id="kls">0</div></div>
+</div>
+<div class="tabs-nav">
+  <button class="tab-btn active" onclick="switchTab('upgrade')">&#x2699; 升级</button>
+  <button class="tab-btn" onclick="switchTab('skill')">&#x1F31F; 技能</button>
+  <button class="tab-btn" onclick="switchTab('pet')">&#x1F43E; 宠物</button>
+  <button class="tab-btn" onclick="switchTab('dungeon')">&#x1F3F0; 副本</button>
+  <button class="tab-btn" onclick="switchTab('equip')">&#x1F4E6; 装备</button>
+  <button class="tab-btn" onclick="switchTab('achieve')">&#x1F3C6; 成就</button>
+  <button class="tab-btn" onclick="switchTab('quest')">&#x1F4CB; 任务</button>
+</div>
+<div id="tabUpgrade" class="tab-panel active"></div>
+<div id="tabSkill" class="tab-panel"></div>
+<div id="tabPet" class="tab-panel"></div>
+<div id="tabDungeon" class="tab-panel"></div>
+<div id="tabEquip" class="tab-panel"></div>
+<div id="tabAchieve" class="tab-panel"></div>
+<div id="tabQuest" class="tab-panel"></div>
+<div class="log-area" id="logArea"><p>踏上暗影纪元的征程...</p></div>
+<div class="action-bar">
+  <button class="btn btn-red action-btn" id="btnManual" onclick="manualAtk()">&#x2694; 猛击</button>
+  <button class="btn btn-green action-btn" id="btnAuto" onclick="toggleAuto()">&#x23F1; 自动: 开</button>
+  <button class="btn btn-teal action-btn" onclick="switchTab('dungeon')">&#x1F3F0; 副本</button>
+</div>
+</div>
+<div class="modal" id="offlineModal" style="display:none">
+<div class="modal-box">
+  <h2>&#x1F319; 离线收益</h2>
+  <p>离开 <span id="offTime">0</span></p>
+  <div class="big-num">+<span id="offGold">0</span> 金币</div>
+  <p style="color:#aaa">+<span id="offGems">0</span> 宝石 · 击杀 <span id="offKills">0</span></p>
+  <button class="btn btn-gold" onclick="collectOffline()" style="margin-top:12px">领取奖励</button>
+</div>
+</div>
+<div class="modal" id="bossModal" style="display:none">
+<div class="modal-box">
+  <h2 id="bossTitle">&#x1F409; BOSS 战</h2>
+  <div class="big-num" style="font-size:60px" id="bossSprite">&#x1F409;</div>
+  <div class="hp-wrap"><div class="hp-bar"><div class="hp-fill" id="bossHPFill" style="width:100%"></div></div></div>
+  <div class="hp-text"><span id="bossHP">0</span> / <span id="bossMaxHP">0</span></div>
+  <p style="color:#aaa;font-size:12px" id="bossTimer">剩余 30s</p>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button class="btn btn-red" onclick="bossAtk()" style="flex:1">&#x2694; 攻击</button>
+    <button class="btn" style="flex:1;background:#333" onclick="closeBoss()">逃跑</button>
+  </div>
+</div>
+</div>
+<script>
+// ==================== SOUND ENGINE ====================
+const AudioCtx = window.AudioContext||window.webkitAudioContext;
+let actx;
+function initAudio(){if(!actx)actx=new AudioCtx()}
+function beep(freq,dur,type='square',vol=0.08){
+  if(!actx)return;
+  const o=actx.createOscillator(),g=actx.createGain();
+  o.type=type;o.frequency.value=freq;g.gain.value=vol;
+  g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);
+  o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+dur);
+}
+function sfxHit(){beep(200,0.08,'square',0.05)}
+function sfxCrit(){beep(600,0.1,'square',0.08);setTimeout(()=>beep(800,0.08,'square',0.06),50)}
+function sfxKill(){beep(150,0.15,'sawtooth',0.06);setTimeout(()=>beep(300,0.1,'sawtooth',0.05),100)}
+function sfxLoot(){beep(800,0.08,'sine',0.05);setTimeout(()=>beep(1000,0.08,'sine',0.05),60)}
+function sfxLevelUp(){beep(400,0.1,'sine',0.07);setTimeout(()=>beep(600,0.1,'sine',0.07),80);setTimeout(()=>beep(900,0.15,'sine',0.08),160)}
+
+// ==================== GAME STATE ====================
+const S=JSON.parse(localStorage.getItem('darkEra')||'null')||{
+  lv:1,exp:0,expMax:100,gold:0,gems:0,kills:0,prestige:0,prestigeBonus:0,
+  atkBase:10,atkUp:0,critUp:0,goldUp:0,speedUp:0,lifestealUp:0,dodgeUp:0,
+  skillPts:0,skills:{},
+  pet:{name:'',atk:0,bonus:'',active:false},
+  equip:{weapon:null,armor:null,ring:null,amulet:null},
+  inventory:[],
+  ach:{},daily:{date:'',quests:[]},
+  auto:true,monsterIdx:0,monster:{name:'史莱姆',hp:50,maxHp:50,gold:10,exp:20,sprite:'🫎'},
+  boss:{active:false,hp:0,maxHp:0,name:'',sprite:'',timer:0,rewards:0},
+  dungCD:0,
+  lastSave:Date.now(),log:[]
+};
+S.lastSave=S.lastSave||Date.now();
+S.log=S.log||[];
+
+const monsters=[
+  {name:'史莱姆',hp:50,gold:10,exp:20,sprite:'🫎'},
+  {name:'哥布林',hp:150,gold:25,exp:45,sprite:'👺'},
+  {name:'骷髅兵',hp:300,gold:50,exp:80,sprite:'💀'},
+  {name:'石像鬼',hp:600,gold:100,exp:150,sprite:'🗿'},
+  {name:'暗影骑士',hp:1200,gold:200,exp:280,sprite:'⚔️'},
+  {name:'火龙',hp:2500,gold:400,exp:500,sprite:'🐉'},
+  {name:'恶魔领主',hp:5000,gold:800,exp:900,sprite:'👹'},
+  {name:'远古巨龙',hp:10000,gold:1500,exp:1600,sprite:'🐲'},
+  {name:'堕落天使',hp:20000,gold:3000,exp:3000,sprite:'👼'},
+  {name:'混沌之神',hp:40000,gold:6000,exp:6000,sprite:'👾'},
+];
+
+const bosses=[
+  {name:'暗影魔龙',hp:3000,gold:500,gems:50,sprite:'🐉'},
+  {name:'骷髅王',hp:8000,gold:1200,gems:100,sprite:'💀'},
+  {name:'熔岩巨人',hp:20000,gold:3000,gems:200,sprite:'🔥'},
+  {name:'死灵法师',hp:50000,gold:8000,gems:500,sprite:'🧙'},
+  {name:'混沌守护者',hp:120000,gold:20000,gems:1000,sprite:'👾'},
+];
+
+const equipNames={
+  weapon:['生锈铁剑','精钢长剑','火焰之刃','暗影匕首','圣光之剑','末日使者','混沌撕裂者'],
+  armor:['破旧皮甲','锁子甲','秘银胸甲','暗夜斗篷','龙鳞铠甲','神佑圣衣','虚空之壳'],
+  ring:['铜戒指','银戒指','红宝石戒指','蓝宝石戒指','龙牙戒指','永恒之戒','命运指环'],
+  amulet:['骨制护符','月影吊坠','龙心之坠','暗影之心','圣光护符','虚空之瞳','创世神印']
+};
+
+const setNames=['暗影套装','龙息套装','圣光套装','混沌套装'];
+const rarityC={普通:'#aaa',稀有:'#00bfff',史诗:'#b44dff',传说:'#ffd700',神话:'#ff4444'};
+const tierAtk=[5,12,25,50,100];
+const petTypes=[
+  {name:'小骷髅',sprite:'💀',atk:5,cost:500,bonus:'每击杀+1金币'},
+  {name:'火精灵',sprite:'🔥',atk:15,cost:2000,bonus:'暴击率+5%'},
+  {name:'暗影狼',sprite:'🐺',atk:30,cost:8000,bonus:'攻速+10%'},
+  {name:'小恶魔',sprite:'👿',atk:60,cost:30000,bonus:'吸血+3%'},
+  {name:'幼龙',sprite:'🐉',atk:120,cost:100000,bonus:'全属性+15%'},
+];
+
+const skillTree={
+  doubleStrike:{name:'双重打击',icon:'⚔️',cost:1,desc:'攻击时有几率造成双倍伤害',max:5},
+  critMastery:{name:'暴击精通',icon:'💥',cost:1,desc:'暴击伤害+30%',max:5},
+  goldRush:{name:'黄金狂热',icon:'🪙',cost:1,desc:'金币掉落+20%',max:5},
+  quickHands:{name:'快手',icon:'⚡',cost:1,desc:'攻击速度+15%',max:5},
+  vampire:{name:'吸血',icon:'🩸',cost:2,desc:'造成伤害的2%转为生命',max:3},
+  executioner:{name:'处刑者',icon:'🗡️',cost:2,desc:'怪物HP低于20%时伤害+50%',max:3},
+  treasureHunt:{name:'寻宝',icon:'💎',cost:2,desc:'装备掉落率+25%',max:3},
+  lastStand:{name:'背水一战',icon:'🛡️',cost:3,desc:'BOSS战中攻击力+40%',max:3},
+};
+
+const achievements=[
+  {id:'kills100',name:'初出茅庐',desc:'击杀100只怪物',check:()=>S.kills>=100,reward:()=>{S.gold+=500}},
+  {id:'kills1000',name:'身经百战',desc:'击杀1000只怪物',check:()=>S.kills>=1000,reward:()=>{S.gems+=20}},
+  {id:'lv50',name:'登峰造极',desc:'达到50级',check:()=>S.lv>=50,reward:()=>{S.gems+=50}},
+  {id:'gold10k',name:'小富即安',desc:'拥有10000金币',check:()=>S.gold>=10000,reward:()=>{S.gold+=2000}},
+  {id:'boss10',name:'屠龙勇士',desc:'击败10次BOSS',check:()=>(S.ach.bossKills||0)>=10,reward:()=>{S.gems+=100}},
+  {id:'legend',name:'传说装备',desc:'获得一件传说级装备',check:()=>S.ach.gotLegend,reward:()=>{S.gems+=30}},
+  {id:'prestige1',name:'轮回',desc:'完成1次转生',check:()=>S.prestige>=1,reward:()=>{S.prestigeBonus+=1}},
+];
+
+const dailyQuests=[
+  {desc:'击杀50只怪物',check:()=>S.ach.dailyKills>=50,reward:()=>{S.gold+=1000;S.gems+=5}},
+  {desc:'击败1次BOSS',check:()=>S.ach.dailyBoss>=1,reward:()=>{S.gold+=2000;S.gems+=10}},
+  {desc:'获得5件装备',check:()=>S.ach.dailyLoot>=5,reward:()=>{S.gold+=1500;S.gems+=8}},
+  {desc:'升5级',check:()=>S.ach.dailyLv>=5,reward:()=>{S.gold+=3000;S.gems+=15}},
+];
+
+// ==================== HELPERS ====================
+function save(){S.lastSave=Date.now();localStorage.setItem('darkEra',JSON.stringify(S))}
+function totalAtk(){
+  let a=S.atkBase+S.atkUp*5+S.prestigeBonus*10;
+  if(S.equip.weapon)a+=S.equip.weapon.atk;
+  if(S.equip.armor)a+=(S.equip.armor.atk||0);
+  if(S.equip.ring)a+=S.equip.ring.atk;
+  if(S.equip.amulet)a+=S.equip.amulet.atk;
+  if(S.skills.lastStand&&S.boss.active)a+=a*0.4*S.skills.lastStand;
+  if(S.pet.active)a+=S.pet.atk;
+  return Math.floor(a);
+}
+function critChance(){
+  let c=5+S.critUp*2+S.prestigeBonus*5;
+  if(S.pet.active&&S.pet.bonus.includes('暴击率'))c+=5;
+  return Math.min(c,95);
+}
+function critDmg(){
+  let m=2;
+  if(S.skills.critMastery)m+=0.3*S.skills.critMastery;
+  return m;
+}
+function goldMulti(){
+  let m=1+S.goldUp*0.1;
+  if(S.skills.goldRush)m+=0.2*S.skills.goldRush;
+  return m;
+}
+function lifesteal(){
+  let l=0;
+  if(S.lifestealUp)l+=S.lifestealUp*1;
+  if(S.pet.active&&S.pet.bonus.includes('吸血'))l+=3;
+  if(S.skills.vampire)l+=2*S.skills.vampire;
+  return l;
+}
+function dodgeChance(){
+  let d=S.dodgeUp*2;
+  return Math.min(d,50);
+}
+function attackSpeed(){
+  let s=1-S.speedUp*0.08;
+  if(S.pet.active&&S.pet.bonus.includes('攻速'))s-=0.1;
+  if(S.skills.quickHands)s-=0.15*S.skills.quickHands;
+  return Math.max(s,0.3);
+}
+function spawnMonster(){
+  const idx=Math.min(Math.floor(S.kills/10),monsters.length-1);
+  S.monsterIdx=idx;
+  const m=monsters[idx];
+  const scale=1+idx*0.3+S.prestigeBonus*0.5;
+  S.monster={name:m.name,hp:Math.floor(m.hp*scale),maxHp:Math.floor(m.hp*scale),gold:m.gold,exp:m.exp,sprite:m.sprite};
+}
+function addLog(msg,cls=''){
+  S.log.unshift({msg,cls,time:Date.now()});
+  if(S.log.length>30)S.log.pop();
+}
+function spawnParticles(x,y,count,color){
+  const area=document.getElementById('battleArea');
+  for(let i=0;i<count;i++){
+    const p=document.createElement('div');p.className='particle';
+    p.style.cssText=`left:${x}px;top:${y}px;width:${3+Math.random()*4}px;height:${3+Math.random()*4}px;
+      background:${color};--dx:${(Math.random()-0.5)*80}px;--dy:${(Math.random()-0.5)*80}px;
+      animation-duration:${0.4+Math.random()*0.6}s`;
+    area.appendChild(p);setTimeout(()=>p.remove(),800);
+  }
+}
+function equipSetBonus(){
+  const eq=S.equip;const types=['weapon','armor','ring','amulet'];
+  const sets={};
+  types.forEach(t=>{if(eq[t]&&eq[t].set)sets[eq[t].set]=(sets[eq[t].set]||0)+1});
+  let bonus=0;
+  for(const[s,c]of Object.entries(sets)){if(c>=2)bonus+=c*10}
+  return bonus;
+}
+
+// ==================== ACTIONS ====================
+function doDamage(dmg,isCrit=false){
+  if(S.boss.active){
+    S.boss.hp-=dmg;
+    document.getElementById('bossHPFill').style.width=Math.max(0,S.boss.hp/S.boss.maxHp*100)+'%';
+    document.getElementById('bossHP').textContent=Math.max(0,S.boss.hp);
+    if(S.boss.hp<=0)killBoss();
+  }else{
+    S.monster.hp-=dmg;
+    if(S.monster.hp<=0)killMonster();
+  }
+  // lifesteal
+  const ls=lifesteal();if(ls>0)S.gold+=Math.floor(dmg*ls/100);
+  // double strike
+  if(!S.boss.active&&S.skills.doubleStrike&&Math.random()<S.skills.doubleStrike*0.08){
+    setTimeout(()=>{
+      if(S.monster.hp>0){const d2=Math.floor(totalAtk()*0.7);S.monster.hp-=d2;showDmgPopup(d2,false,'#ff8800','连击!');if(S.monster.hp<=0)killMonster();save();render();}
+    },200);
+  }
+}
+
+function showDmgPopup(dmg,isCrit,color,label){
+  const area=document.getElementById('battleArea');
+  const pop=document.createElement('div');pop.className='dmg-pop';
+  pop.textContent=label?`${label} ${dmg}`:(isCrit?`暴击! ${dmg}`:`-${dmg}`);
+  pop.style.cssText=`left:${30+Math.random()*40}%;top:${20+Math.random()*30}%;color:${color||(isCrit?'#ff4444':'#ffd700')}`;
+  area.appendChild(pop);setTimeout(()=>pop.remove(),1000);
+}
+
+function killMonster(){
+  S.kills++;S.ach.dailyKills=(S.ach.dailyKills||0)+1;
+  const gold=Math.floor(S.monster.gold*goldMulti());
+  S.gold+=gold;S.exp+=S.monster.exp;
+  sfxKill();
+  addLog(`击杀 ${S.monster.name} +${gold}金币`);
+  // level up
+  while(S.exp>=S.expMax){S.exp-=S.expMax;S.lv++;S.atkBase+=3;S.expMax=Math.floor(S.expMax*1.3);S.skillPts++;S.ach.dailyLv=(S.ach.dailyLv||0)+1;sfxLevelUp();addLog(`升级! Lv.${S.lv} (+1技能点)`,'legendary')}
+  // loot
+  const dropChance=15+S.prestigeBonus*10+(S.skills.treasureHunt?S.skills.treasureHunt*25:0);
+  if(Math.random()*100<dropChance){
+    const roll=Math.random()*100;let rarity,tier;
+    if(roll<35){rarity='普通';tier=0}else if(roll<65){rarity='稀有';tier=1}else if(roll<85){rarity='史诗';tier=2}else if(roll<97){rarity='传说';tier=3}else{rarity='神话';tier=4}
+    const types=['weapon','armor','ring','amulet'];const type=types[Math.floor(Math.random()*4)];
+    const nameIdx=Math.min(tier,equipNames[type].length-1);
+    const set=Math.random()<0.15?setNames[Math.floor(Math.random()*setNames.length)]:null;
+    const atk=tierAtk[tier]+Math.floor(Math.random()*tierAtk[tier]);
+    const item={type,name:equipNames[type][nameIdx],rarity,atk,set,id:Date.now()+Math.random(),gems:['传说','神话'].includes(rarity)?[{type:'红宝石',atk:5},{type:'钻石',atk:10}][rarity==='传说'?0:1]:[]};
+    S.inventory.push(item);if(S.inventory.length>40)S.inventory.shift();
+    S.ach.dailyLoot=(S.ach.dailyLoot||0)+1;
+    if(rarity==='传说')S.ach.gotLegend=true;
+    sfxLoot();
+    addLog(`掉落: [${rarity}] ${item.name} ${set?'('+set+')':''} ATK+${atk}`,'rare');
+    spawnParticles(180+Math.random()*120,120+Math.random()*60,8,rarityC[rarity]);
+  }
+  spawnMonster();
+  checkAchievements();checkQuests();
+}
+
+let bossInterval;
+function startBoss(){
+  if(S.boss.active||S.dungCD>Date.now())return;
+  const idx=Math.min(Math.floor(S.prestige),bosses.length-1);
+  const b=bosses[idx];
+  const scale=1+S.prestigeBonus*0.5;
+  S.boss={active:true,hp:Math.floor(b.hp*scale),maxHp:Math.floor(b.hp*scale),name:b.name,sprite:b.sprite,timer:30,rewards:{gold:Math.floor(b.gold*scale),gems:b.gems}};
+  document.getElementById('bossModal').style.display='flex';
+  document.getElementById('bossTitle').textContent=b.name;
+  document.getElementById('bossSprite').textContent=b.sprite;
+  document.getElementById('bossHP').textContent=S.boss.hp;
+  document.getElementById('bossMaxHP').textContent=S.boss.maxHp;
+  document.getElementById('bossHPFill').style.width='100%';
+  document.getElementById('bossTimer').textContent=`剩余 ${S.boss.timer}s`;
+  clearInterval(bossInterval);
+  bossInterval=setInterval(()=>{
+    S.boss.timer--;document.getElementById('bossTimer').textContent=`剩余 ${S.boss.timer}s`;
+    if(S.boss.timer<=0){closeBoss();addLog('BOSS 逃跑了...')}
+  },1000);
+  S.dungCD=Date.now()+300000; // 5min cd
+  beep(300,0.5,'sawtooth',0.1);setTimeout(()=>beep(500,0.5,'sawtooth',0.1),300);
+}
+function bossAtk(){
+  if(!S.boss.active)return;
+  const atk=totalAtk();const isCrit=Math.random()*100<critChance();
+  const dmg=isCrit?Math.floor(atk*critDmg()):atk;
+  S.boss.hp-=dmg;sfxHit();if(isCrit)sfxCrit();
+  showDmgPopup(dmg,isCrit);
+  document.getElementById('bossHPFill').style.width=Math.max(0,S.boss.hp/S.boss.maxHp*100)+'%';
+  document.getElementById('bossHP').textContent=Math.max(0,S.boss.hp);
+  // boss counter
+  const bossDmg=Math.floor(S.boss.maxHp*0.02);
+  if(Math.random()*100>dodgeChance()){
+    // Player doesn't have HP system, but dodge matters
+  }
+  if(S.boss.hp<=0)killBoss();
+}
+function killBoss(){
+  S.gold+=S.boss.rewards.gold;S.gems+=S.boss.rewards.gems;
+  S.ach.bossKills=(S.ach.bossKills||0)+1;S.ach.dailyBoss=(S.ach.dailyBoss||0)+1;
+  addLog(`击败 ${S.boss.name}! +${S.boss.rewards.gold}金币 +${S.boss.rewards.gems}宝石`,'legendary');
+  sfxLevelUp();spawnParticles(200,100,20,'#ffd700');
+  const dropRoll=Math.random();
+  if(dropRoll<0.3){const tier=dropRoll<0.1?4:3;const rarity=tier===4?'神话':'传说';
+    const type=['weapon','armor','ring','amulet'][Math.floor(Math.random()*4)];
+    const atk=tierAtk[tier]+Math.floor(Math.random()*tierAtk[tier]);
+    const item={type,name:equipNames[type][Math.min(tier,equipNames[type].length-1)],rarity,atk,set:setNames[Math.floor(Math.random()*setNames.length)],id:Date.now()+Math.random(),gems:[]};
+    S.inventory.push(item);addLog(`BOSS掉落: [${rarity}] ${item.name} (${item.set})`,'legendary');
+  }
+  closeBoss();checkAchievements();checkQuests();
+  save();render();
+}
+function closeBoss(){S.boss.active=false;clearInterval(bossInterval);document.getElementById('bossModal').style.display='none';save();render()}
+
+function manualAtk(){
+  initAudio();
+  if(S.boss.active){bossAtk();return}
+  if(S.monster.hp<=0)return;
+  const atk=totalAtk();const isCrit=Math.random()*100<critChance();
+  const dmg=isCrit?Math.floor(atk*critDmg()):atk;
+  S.monster.hp-=dmg;sfxHit();if(isCrit)sfxCrit();
+  showDmgPopup(dmg,isCrit);
+  spawnParticles(200+Math.random()*100,100+Math.random()*80,isCrit?8:3,isCrit?'#ff4444':'#ffd700');
+  if(S.monster.hp<=0){
+    // executioner check before kill
+    killMonster();
+  }
+  save();render();
+}
+
+function toggleAuto(){S.auto=!S.auto;document.getElementById('btnAuto').textContent=S.auto?'⏱ 自动: 开':'⏱ 自动: 关';save()}
+
+// ==================== UPGRADES ====================
+const upgrades=[
+  {id:'atk',name:'攻击力',cost:l=>50*(l+1),effect:l=>`+${l*5} ATK`},
+  {id:'crit',name:'暴击率',cost:l=>80*(l+1),effect:l=>`+${l*2}%`},
+  {id:'gold',name:'金币加成',cost:l=>100*(l+1),effect:l=>`+${l*10}%`},
+  {id:'speed',name:'攻击速度',cost:l=>150*(l+1),effect:l=>`+${l*8}%`},
+  {id:'lifesteal',name:'吸血',cost:l=>300*(l+1),effect:l=>`+${l}%`,max:20},
+  {id:'dodge',name:'闪避',cost:l=>250*(l+1),effect:l=>`+${l*2}%`,max:25},
+];
+
+// ==================== RENDER ====================
+function renderUpgrade(){
+  const el=document.getElementById('tabUpgrade');
+  el.innerHTML=upgrades.map(u=>{
+    const lv=S[u.id+'Up'];const max=u.max||999;
+    const cost=u.cost(lv);const capped=lv>=max;
+    return`<div class="item-row">
+      <div><b>${u.name}</b> Lv.${lv} <span style="color:#888">${u.effect(lv)}</span></div>
+      <button class="btn btn-gold btn-sm" onclick="buyUpgrade('${u.id}')" ${capped||S.gold<cost?'disabled':''}>${capped?'MAX':cost+'💰'}</button>
+    </div>`;
+  }).join('');
+}
+function buyUpgrade(id){
+  const lv=S[id+'Up'];const u=upgrades.find(u=>u.id===id);
+  const cost=u.cost(lv);
+  if(S.gold<cost||lv>=(u.max||999))return;
+  S.gold-=cost;S[id+'Up']++;beep(500,0.05,'sine',0.05);
+  save();render();
+}
+
+function renderSkill(){
+  const el=document.getElementById('tabSkill');
+  el.innerHTML=`<p style="font-size:13px;color:#888;margin-bottom:8px">技能点: <b style="color:#c9a84c">${S.skillPts}</b></p>`;
+  for(const[id,sk]of Object.entries(skillTree)){
+    const owned=S.skills[id]||0;
+    el.innerHTML+=`<div class="item-row">
+      <div><span style="font-size:18px">${sk.icon}</span> <b>${sk.name}</b> (${owned}/${sk.max}) <span style="color:#888;font-size:11px">${sk.desc}</span></div>
+      <button class="btn btn-purple btn-sm" onclick="buySkill('${id}')" ${S.skillPts<sk.cost||owned>=sk.max?'disabled':''}>学习 ${sk.cost}pt</button>
+    </div>`;
+  }
+}
+function buySkill(id){
+  const sk=skillTree[id];const owned=S.skills[id]||0;
+  if(S.skillPts<sk.cost||owned>=sk.max)return;
+  S.skillPts-=sk.cost;S.skills[id]=owned+1;beep(600,0.08,'sine',0.06);
+  save();render();
+}
+
+function renderPet(){
+  const el=document.getElementById('tabPet');
+  if(S.pet.active){
+    el.innerHTML=`<div class="card"><h4>当前宠物</h4>
+      <p style="font-size:40px;text-align:center">${S.pet.sprite||'🐾'}</p>
+      <p><b>${S.pet.name}</b> - ATK+${S.pet.atk} · ${S.pet.bonus}</p>
+      <button class="btn btn-red btn-sm" onclick="dismissPet()">放生</button></div>`;
+  }
+  el.innerHTML+=petTypes.map(p=>`<div class="item-row">
+    <div><span style="font-size:24px">${p.sprite}</span> <b>${p.name}</b> <span style="color:#888;font-size:11px">${p.bonus}</span></div>
+    <button class="btn btn-gold btn-sm" onclick="buyPet('${p.name}')" ${S.gold<p.cost||S.pet.active?'disabled':''}>${p.cost}💰</button>
+  </div>`).join('');
+}
+function buyPet(name){
+  const p=petTypes.find(x=>x.name===name);
+  if(!p||S.gold<p.cost||S.pet.active)return;
+  S.gold-=p.cost;S.pet={name:p.name,sprite:p.sprite,atk:p.atk,bonus:p.bonus,active:true};
+  beep(700,0.1,'sine',0.07);save();render();
+}
+function dismissPet(){S.pet={name:'',atk:0,bonus:'',active:false};save();render()}
+
+function renderDungeon(){
+  const el=document.getElementById('tabDungeon');
+  const cdLeft=S.dungCD>Date.now()?Math.ceil((S.dungCD-Date.now())/1000):0;
+  el.innerHTML=`<div class="card"><h4>BOSS 挑战</h4>
+    <p style="font-size:40px;text-align:center">${bosses[Math.min(S.prestige,bosses.length-1)].sprite}</p>
+    <p>${bosses[Math.min(S.prestige,bosses.length-1)].name} - 奖励: ${Math.floor(bosses[Math.min(S.prestige,bosses.length-1)].gold*(1+S.prestigeBonus*0.5))}金币 + ${bosses[Math.min(S.prestige,bosses.length-1)].gems}宝石</p>
+    <button class="btn btn-red" onclick="startBoss()" style="width:100%;margin-top:8px" ${cdLeft>0||S.boss.active?'disabled':''}>${cdLeft>0?`冷却 ${cdLeft}s`:'⚔️ 挑战BOSS'}</button>
+    ${cdLeft>0?`<div class="progress-bar" style="margin-top:6px"><div class="progress-fill" style="width:${(300-cdLeft)/300*100}%"></div></div>`:''}
+  </div>
+  <div class="card"><h4>转生 (Lv.30解锁)</h4>
+    <p style="font-size:13px">转生次数: <b style="color:#ffd700">${S.prestige}</b></p>
+    <p style="font-size:12px;color:#888">永久加成: ATK+${S.prestigeBonus*10}% · 暴击+${S.prestigeBonus*5}%</p>
+    <button class="btn btn-purple" onclick="prestige()" style="width:100%;margin-top:8px" ${S.lv<30?'disabled':''}>🔄 转生 (重置进度)</button>
+  </div>
+  <div class="card"><h4>存档管理</h4>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-teal btn-sm" onclick="exportSave()">📥 导出存档</button>
+      <button class="btn btn-teal btn-sm" onclick="document.getElementById('importFile').click()">📤 导入存档</button>
+      <input type="file" id="importFile" onchange="importSave(event)" accept=".json">
+    </div>
+    <button class="btn btn-sm" style="background:#333;margin-top:8px;width:100%" onclick="resetGame()">⚠️ 重置存档</button>
+  </div>`;
+}
+function prestige(){
+  if(S.lv<30)return;
+  if(!confirm('转生将重置等级/金币/装备，永久获得10%攻击和5%暴击加成。确定？'))return;
+  S.prestige++;S.prestigeBonus=S.prestige;
+  S.lv=1;S.exp=0;S.expMax=100;S.gold=0;S.atkBase=10;S.atkUp=0;S.critUp=0;S.goldUp=0;S.speedUp=0;S.lifestealUp=0;S.dodgeUp=0;
+  S.equip={weapon:null,armor:null,ring:null,amulet:null};S.inventory=[];S.kills=0;S.monsterIdx=0;S.skillPts+=S.lv;S.pet={name:'',atk:0,bonus:'',active:false};S.dungCD=0;
+  spawnMonster();beep(400,0.3,'sine',0.1);setTimeout(()=>beep(800,0.5,'sine',0.1),200);
+  addLog(`转生! 次数:${S.prestige} 永久加成+${S.prestige*10}%ATK`,'legendary');
+  save();render();
+}
+function exportSave(){
+  const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='darkEra_save.json';a.click();addLog('存档已导出');
+}
+function importSave(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(data.gold!==undefined&&data.lv!==undefined){
+        if(confirm(`导入存档 (Lv.${data.lv}, ${data.gold}金币)? 当前进度将被覆盖。`)){
+          Object.assign(S,data);S.lastSave=Date.now();spawnMonster();save();render();addLog('存档导入成功');
+        }
+      }else{alert('无效的存档文件')}
+    }catch{alert('存档文件损坏')}
+  };
+  reader.readAsText(file);
+}
+function resetGame(){
+  if(confirm('确定要重置所有游戏数据？此操作不可逆！')){
+    localStorage.removeItem('darkEra');location.reload();
+  }
+}
+
+function renderEquip(){
+  const el=document.getElementById('tabEquip');
+  let html='<div class="card"><h4>已装备</h4>';
+  const labels={weapon:'⚔️ 武器',armor:'🛡️ 护甲',ring:'💍 戒指',amulet:'📿 护符'};
+  for(const[slot,item]of Object.entries(S.equip)){
+    html+=`<div class="item-row"><span>${labels[slot]}</span>
+      <span>${item?`<span style="color:${rarityC[item.rarity]}">[${item.rarity}] ${item.name} ${item.set?'<span class="set-badge" style="background:#333;color:#c9a84c">'+item.set+'</span>':''} (+${item.atk}ATK)</span> <button class="btn btn-sm" style="background:#444" onclick="unequip('${slot}')">卸下</button>`:'<span style="color:#555">空</span>'}</span></div>`;
+  }
+  const setBonus=equipSetBonus();
+  if(setBonus>0)html+=`<p style="color:#c9a84c;font-size:12px">套装加成: +${setBonus} ATK</p>`;
+  html+='</div><h4 style="color:#aaa;font-size:13px;margin:8px 0">背包</h4>';
+  if(S.inventory.length===0)html+='<p style="color:#555">空</p>';
+  else S.inventory.forEach((item,i)=>{
+    html+=`<div class="item-row">
+      <span style="color:${rarityC[item.rarity]}">[${item.rarity}] ${item.name} ${item.set?`<span class="set-badge">${item.set}</span>`:''} (ATK+${item.atk})</span>
+      <span><button class="btn btn-purple btn-sm" onclick="equipItem(${i})">装备</button>
+      <button class="btn btn-sm" style="background:#444" onclick="sellItem(${i})">出售</button></span></div>`;
+  });
+  el.innerHTML=html;
+}
+function equipItem(idx){
+  const item=S.inventory[idx];if(!item)return;
+  const old=S.equip[item.type];if(old)S.inventory.push(old);
+  S.equip[item.type]=item;S.inventory.splice(idx,1);beep(600,0.06,'sine',0.05);
+  save();render();
+}
+function unequip(slot){
+  const item=S.equip[slot];if(!item)return;
+  S.inventory.push(item);S.equip[slot]=null;save();render();
+}
+function sellItem(idx){
+  const item=S.inventory[idx];if(!item)return;
+  const prices={普通:20,稀有:100,史诗:500,传说:2000,神话:8000};
+  S.gold+=prices[item.rarity]||20;S.inventory.splice(idx,1);beep(300,0.04,'sine',0.04);
+  save();render();
+}
+
+function renderAchieve(){
+  const el=document.getElementById('tabAchieve');
+  el.innerHTML=achievements.map(a=>{
+    const done=S.ach[a.id];
+    return`<div class="achievement ${done?'done':'locked'}">
+      <span>${done?'✅':'🔒'}</span><div><b>${a.name}</b><br><span style="font-size:11px;color:#888">${a.desc}</span></div></div>`;
+  }).join('');
+}
+function checkAchievements(){
+  achievements.forEach(a=>{if(!S.ach[a.id]&&a.check()){S.ach[a.id]=true;a.reward();addLog(`🏆 成就解锁: ${a.name}`,'legendary')}});
+}
+
+function renderQuest(){
+  const el=document.getElementById('tabQuest');
+  const today=new Date().toDateString();
+  if(S.daily.date!==today){S.daily={date:today,quests:dailyQuests.map(q=>({...q,done:false}));S.ach.dailyKills=0;S.ach.dailyBoss=0;S.ach.dailyLoot=0;S.ach.dailyLv=0}}
+  el.innerHTML=S.daily.quests.map((q,i)=>`<div class="quest-row">
+    <div>📋 ${q.desc} ${q.done?'✅':''}</div>
+    <button class="btn btn-gold btn-sm" onclick="claimQuest(${i})" ${q.done?'disabled':'完成'}>领取</button>
+  </div>`).join('');
+}
+function checkQuests(){
+  const today=new Date().toDateString();
+  if(S.daily.date!==today)return;
+  S.daily.quests.forEach((q,i)=>{if(!q.done&&q.check()){q.done=true;addLog(`任务完成: ${q.desc}`)}});
+}
+function claimQuest(i){
+  const q=S.daily.quests[i];if(!q||!q.done)return;
+  q.reward();q.claimed=true;addLog(`领取任务奖励!`);save();render();
+}
+
+function renderLog(){
+  document.getElementById('logArea').innerHTML=S.log.slice(0,15).map(l=>
+    `<p style="color:${l.cls==='legendary'?'#ffd700':l.cls==='rare'?'#00bfff':l.cls==='epic'?'#b44dff':'#555'}">${l.msg}</p>`
+  ).join('');
+}
+
+function render(){
+  document.getElementById('gld').textContent=S.gold.toLocaleString();
+  document.getElementById('gms').textContent=S.gems;
+  document.getElementById('lvl').textContent=S.lv;
+  document.getElementById('atkVal').textContent=totalAtk()+equipSetBonus();
+  document.getElementById('crtVal').textContent=critChance()+'%';
+  document.getElementById('kls').textContent=S.kills;
+  document.getElementById('monsterName').textContent=S.monster.name;
+  document.getElementById('monsterSprite').textContent=S.monster.sprite;
+  document.getElementById('hpCur').textContent=Math.max(0,S.monster.hp);
+  document.getElementById('hpMax').textContent=S.monster.maxHp;
+  document.getElementById('hpFill').style.width=Math.max(0,S.monster.hp/S.monster.maxHp*100)+'%';
+  renderUpgrade();renderSkill();renderPet();renderDungeon();renderEquip();renderAchieve();renderQuest();renderLog();
+}
+
+let currentTab='upgrade';
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab'+tab.charAt(0).toUpperCase()+tab.slice(1)).classList.add('active');
+  event.target.classList.add('active');currentTab=tab;
+  render();
+}
+
+// ==================== AUTO LOOP ====================
+let autoSpeed=1000;
+function autoLoop(){
+  if(!S.auto||S.boss.active)return;
+  if(S.monster.hp<=0){killMonster();save();render();return}
+  const atk=totalAtk()+equipSetBonus();const isCrit=Math.random()*100<critChance();
+  const dmg=isCrit?Math.floor(atk*critDmg()):atk;
+  // executioner
+  let finalDmg=dmg;
+  if(S.skills.executioner&&S.monster.hp/S.monster.maxHp<0.2)finalDmg=Math.floor(dmg*(1+0.5*S.skills.executioner));
+  S.monster.hp-=finalDmg;showDmgPopup(finalDmg,isCrit);
+  if(S.monster.hp<=0)killMonster();
+  save();render();
+  autoSpeed=attackSpeed()*1000;
+  clearInterval(autoTimer);autoTimer=setInterval(autoLoop,autoSpeed);
+}
+let autoTimer=setInterval(autoLoop,attackSpeed()*1000);
+
+// ==================== OFFLINE ====================
+function checkOffline(){
+  const now=Date.now();const elapsed=Math.floor((now-S.lastSave)/1000);
+  if(elapsed>30){
+    const battles=Math.floor(elapsed/attackSpeed());
+    let g=0,gem=0,k=0;
+    for(let i=0;i<Math.min(battles,1000);i++){
+      const atk=totalAtk()+equipSetBonus();const crit=Math.random()*100<critChance();
+      const dmg=crit?Math.floor(atk*critDmg()):atk;
+      if(dmg>=S.monster.hp){g+=Math.floor(S.monster.gold*goldMulti());gem+=Math.random()<0.02?1:0;k++}
+    }
+    if(g>0){
+      document.getElementById('offGold').textContent=g.toLocaleString();
+      document.getElementById('offGems').textContent=gem;
+      document.getElementById('offKills').textContent=k;
+      const mins=Math.floor(elapsed/60);
+      document.getElementById('offTime').textContent=mins>60?`${Math.floor(mins/60)}h${mins%60}m`:`${mins}m`;
+      document.getElementById('offlineModal').style.display='flex';
+      window._offData={gold:g,gems:gem,kills:k};
+    }
+  }
+}
+function collectOffline(){
+  if(window._offData){
+    S.gold+=window._offData.gold;S.gems+=window._offData.gems;
+    S.kills+=window._offData.kills;S.ach.dailyKills=(S.ach.dailyKills||0)+window._offData.kills;
+    window._offData=null;
+  }
+  document.getElementById('offlineModal').style.display='none';
+  S.lastSave=Date.now();save();render();
+}
+
+spawnMonster();checkOffline();render();
+</script>
+</body>
+</html>
